@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<!--
+Personal Vault — Main page
+Copyright (C) 2026 Francisco Ruiz
+
+This file is part of Personal Vault.
+
+Personal Vault is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
+file in the project root and <https://www.gnu.org/licenses/>.
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- The app never contacts any server; connect-src 'none' blocks network exfiltration by injected code -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'; worker-src 'self'">
+  <meta name="theme-color" id="themeColorMeta" content="#f6f5f2">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Personal Vault — Encrypted Diary &amp; Secrets</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- WiseHash entropy & native Web Crypto PBKDF2 key derivation (English dictionary only) -->
+  <script src="lib/dictionary_en.js" defer></script>
+  <script src="lib/wisehash.js" defer></script>
+
+  <!-- Isolated crypto module (audit boundary) -->
+  <script src="crypto.js" defer></script>
+
+  <!-- File-first storage adapter & main application -->
+  <script src="storage.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- Hidden upload fallback for mobile browsers, Safari, and Firefox -->
+  <input type="file" id="vaultFileInput" accept=".json,.vault.json,application/json" hidden>
+
+  <!-- ======================================================================
+       LOCK / WELCOME VIEW
+       ==================================================================== -->
+  <main id="lockView" class="lock-view">
+    <section id="dropZone" class="lock-card" aria-label="Vault access">
+      <div class="brand-header brand-header-row">
+        <div>
+          <h1 class="brand-title">Personal Vault</h1>
+          <p class="brand-subtitle">Encrypted diary &amp; static secrets · local file only</p>
+        </div>
+        <div class="header-mini-actions">
+          <button
+            type="button"
+            id="lockThemeBtn"
+            class="btn btn-ghost btn-sm"
+            aria-label="Switch color theme"
+            title="Switch color theme"
+          >
+            Theme
+          </button>
+          <button
+            type="button"
+            id="lockFullscreenBtn"
+            class="btn btn-ghost btn-sm fs-toggle-btn"
+            aria-label="Toggle full screen"
+            aria-pressed="false"
+            title="Toggle full screen"
+          >
+            ⛶
+          </button>
+        </div>
+      </div>
+
+      <div id="lockAlert" class="alert" role="alert" hidden></div>
+
+      <!-- Panel 1: Welcome (no vault loaded) -->
+      <div id="welcomePanel">
+        <div id="rememberedVaultBox" class="remembered-box" hidden>
+          <div class="remembered-header">
+            <span class="remembered-label">Last vault</span>
+            <button type="button" id="forgetVaultBtn" class="btn-link">Forget</button>
+          </div>
+          <div id="rememberedFileName" class="remembered-filename"></div>
+          <p id="rememberedHint" class="remembered-hint"></p>
+          <button type="button" id="reopenVaultBtn" class="btn btn-primary btn-block">
+            Reopen Last Vault
+          </button>
+        </div>
+
+        <div class="welcome-actions">
+          <button type="button" id="openVaultBtn" class="btn btn-primary btn-block">
+            Open .vault.json File
+          </button>
+          <button type="button" id="showCreateBtn" class="btn btn-secondary btn-block">
+            Create New Vault
+          </button>
+        </div>
+        <p class="drop-hint">On desktop, you can also drag &amp; drop a <code>.vault.json</code> file here.</p>
+      </div>
+
+      <!-- Panel 2: Unlock existing / locked vault -->
+      <div id="unlockPanel" hidden>
+        <div class="vault-file-pill">
+          <span id="unlockFileName">personal.vault.json</span>
+        </div>
+
+        <p id="unlockSavedAt" class="saved-at" hidden></p>
+
+        <div id="unlockSealedNotice" class="sealed-notice" hidden>
+          Unsaved edits are sealed in memory. Unlock and save to disk before closing this tab.
+        </div>
+
+        <form id="unlockForm" autocomplete="off">
+          <div class="field">
+            <label for="unlockPassphrase">Master Passphrase</label>
+            <div class="input-row">
+              <input
+                type="password"
+                id="unlockPassphrase"
+            autocapitalize="off" autocorrect="off" spellcheck="false"
+                class="input"
+                placeholder="Enter master passphrase"
+                autocomplete="current-password"
+                required
+              >
+              <button type="button" id="toggleUnlockPass" class="btn btn-secondary btn-sm">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" id="unlockSubmitBtn" class="btn btn-primary btn-block">
+            Unlock Vault
+          </button>
+        </form>
+
+        <div class="panel-footer-actions">
+          <button type="button" id="switchVaultBtn" class="btn btn-ghost btn-sm">
+            Switch / Close File
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel 3: Create new vault -->
+      <div id="createPanel" hidden>
+        <form id="createForm" autocomplete="off">
+          <div class="field">
+            <label for="createFileName">Vault Filename</label>
+            <input
+              type="text"
+              id="createFileName"
+            autocapitalize="off" autocorrect="off" spellcheck="false"
+              class="input"
+              value="personal.vault.json"
+              placeholder="personal.vault.json"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="createPassphrase">Master Passphrase</label>
+            <div class="input-row">
+              <input
+                type="password"
+                id="createPassphrase"
+            autocapitalize="off" autocorrect="off" spellcheck="false"
+                class="input"
+                placeholder="Choose a strong passphrase"
+                autocomplete="new-password"
+                required
+              >
+              <button type="button" id="toggleCreatePass" class="btn btn-secondary btn-sm">Show</button>
+            </div>
+          </div>
+
+          <p id="createEntropyMeter" class="entropy-meter">
+            WiseHash increases PBKDF2 iterations for weaker passphrases.
+          </p>
+
+          <div class="field">
+            <label for="createPassphraseConfirm">Confirm Passphrase</label>
+            <input
+              type="password"
+              id="createPassphraseConfirm"
+            autocapitalize="off" autocorrect="off" spellcheck="false"
+              class="input"
+              placeholder="Re-enter master passphrase"
+              autocomplete="new-password"
+              required
+            >
+          </div>
+
+          <button type="submit" id="createSubmitBtn" class="btn btn-primary btn-block">
+            Create &amp; Unlock
+          </button>
+        </form>
+
+        <div class="panel-footer-actions">
+          <button type="button" id="cancelCreateBtn" class="btn btn-ghost btn-sm">Back</button>
+        </div>
+      </div>
+
+      <p class="security-footnote">
+        AES-256-GCM · WiseHash (PBKDF2-SHA256) · Fresh IV on every save · No secrets in browser storage
+      </p>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       UNLOCKED WORKSPACE
+       ==================================================================== -->
+  <div id="appView" class="app-view" hidden>
+    <button
+      type="button"
+      id="exitExpandedBtn"
+      class="exit-expanded-pill"
+      aria-label="Exit full screen"
+      title="Exit full screen"
+    >
+      Exit Full Screen
+    </button>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          id="toggleSidebarBtn"
+          class="btn btn-ghost btn-sm"
+          aria-expanded="false"
+          aria-controls="entrySidebar"
+          title="Toggle entry list"
+        >
+          <span>☰</span>
+          <span class="icon-label-hide-sm">Entries</span>
+          <span id="entryCountBadge" class="count-badge">0</span>
+        </button>
+
+        <div class="segmented" role="tablist" aria-label="Vault sections">
+          <button
+            type="button"
+            id="tabDiaryBtn"
+            class="segmented-btn active"
+            role="tab"
+            aria-selected="true"
+          >
+            Diary
+          </button>
+          <button
+            type="button"
+            id="tabSecretsBtn"
+            class="segmented-btn"
+            role="tab"
+            aria-selected="false"
+          >
+            Secrets
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="saveBtn" class="btn btn-secondary btn-sm" data-label="Save">
+          <span id="unsavedIndicator" class="unsaved-dot" title="Unsaved changes" hidden></span>
+          <span class="save-label">Save</span>
+        </button>
+        <button
+          type="button"
+          id="fullscreenBtn"
+          class="btn btn-ghost btn-sm fs-toggle-btn"
+          aria-label="Toggle full screen"
+          aria-pressed="false"
+          title="Toggle full screen"
+        >
+          ⛶
+        </button>
+        <button type="button" id="settingsBtn" class="btn btn-ghost btn-sm" aria-label="Settings &amp; actions" title="Settings &amp; actions">
+          ⚙
+        </button>
+        <button type="button" id="lockBtn" class="btn btn-ghost btn-sm" aria-label="Lock vault" title="Lock vault">
+          Lock
+        </button>
+      </div>
+    </header>
+
+    <!-- DIARY VIEW -->
+    <section id="diarySection" class="diary-section" aria-label="Diary">
+      <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+
+      <aside id="entrySidebar" class="entry-sidebar" aria-label="Diary entries">
+        <div class="sidebar-header">
+          <button type="button" id="newEntryBtn" class="btn btn-primary btn-sm">
+            + New
+          </button>
+          <div class="sidebar-header-actions">
+            <div class="segmented" role="radiogroup" aria-label="Sort entries">
+              <button
+                type="button"
+                class="segmented-btn entry-sort-btn active"
+                data-sort-value="newest"
+                role="radio"
+                aria-checked="true"
+                title="Reverse chronological (newest first)"
+              >
+                Date
+              </button>
+              <button
+                type="button"
+                class="segmented-btn entry-sort-btn"
+                data-sort-value="alpha"
+                role="radio"
+                aria-checked="false"
+                title="Alphabetical by title"
+              >
+                A–Z
+              </button>
+            </div>
+            <button
+              type="button"
+              id="closeDrawerBtn"
+              class="btn btn-ghost btn-sm close-drawer-only-mobile"
+              aria-label="Close entries drawer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-search">
+          <input
+            type="search"
+            id="entrySearchInput"
+            class="input"
+            placeholder="Search entries or tags…"
+            aria-label="Search diary entries"
+          >
+        </div>
+
+        <div id="tagFilterBar" class="tag-filter-bar" aria-label="Filter by tag"></div>
+        <div id="entryList" class="entry-list" role="list"></div>
+      </aside>
+
+      <main id="editorPane" class="editor-pane">
+        <div id="editorEmptyState" class="editor-empty" hidden>
+          <p>No diary entry selected.</p>
+          <button type="button" id="emptyNewEntryBtn" class="btn btn-primary">
+            + Write New Entry
+          </button>
+        </div>
+
+        <div id="editorFormWrap" class="editor-form-wrap">
+          <div class="editor-meta-bar">
+            <input
+              type="datetime-local"
+              id="entryTimestamp"
+              class="datetime-input"
+              aria-label="Entry date and time"
+            >
+            <div class="editor-meta-right">
+              <button
+                type="button"
+                id="toggleTagsBtn"
+                class="btn btn-ghost btn-sm meta-compact-btn"
+                aria-expanded="false"
+                aria-controls="editorTagsRow"
+                title="Tags"
+              >#</button>
+              <div class="font-stepper" role="group" aria-label="Text size">
+                <button type="button" id="editorFontDecBtn" class="btn btn-ghost btn-sm font-step-btn" title="Decrease text size" aria-label="Decrease text size">A−</button>
+                <button type="button" id="editorFontIncBtn" class="btn btn-ghost btn-sm font-step-btn" title="Increase text size" aria-label="Increase text size">A+</button>
+              </div>
+              <span id="entryWordCount" class="word-count">0w</span>
+              <button type="button" id="deleteEntryBtn" class="btn btn-ghost btn-danger-text btn-sm meta-compact-btn" title="Delete entry">
+                <span class="label-short-xs">Del</span>
+                <span class="label-full-xs">Delete</span>
+              </button>
+            </div>
+          </div>
+
+          <input
+            type="text"
+            id="entryTitle"
+            class="editor-title-input"
+            placeholder="Entry title…"
+            aria-label="Entry title"
+          >
+
+          <div id="editorTagsRow" class="editor-tags-row" hidden>
+            <div id="entryTagChips" class="tag-chips"></div>
+            <div class="tag-input-wrap">
+              <input
+                type="text"
+                id="entryTagInput"
+            autocapitalize="off" autocorrect="off" spellcheck="false"
+                class="tag-inline-input"
+                placeholder="Add tags (comma or Enter)…"
+                aria-label="Add tags"
+              >
+              <button type="button" id="addTagBtn" class="btn btn-secondary btn-sm">Add</button>
+            </div>
+          </div>
+
+          <textarea
+            id="entryBody"
+            class="editor-body"
+            placeholder="Start writing…"
+            aria-label="Diary entry body"
+          ></textarea>
+        </div>
+      </main>
+    </section>
+
+    <!-- STATIC SECRETS VIEW -->
+    <section id="secretsSection" class="secrets-section" aria-label="Static secrets" hidden>
+      <div class="secrets-container">
+        <div class="secrets-toolbar">
+          <input
+            type="search"
+            id="secretSearchInput"
+            class="input"
+            placeholder="Filter secrets by label or note…"
+            aria-label="Search static secrets"
+          >
+          <button type="button" id="newSecretBtn" class="btn btn-primary btn-sm">
+            <span class="label-short-xs">+ Add</span>
+            <span class="label-full-xs">+ Add Secret</span>
+          </button>
+        </div>
+        <p class="secrets-note">
+          Copied secrets are cleared from the clipboard after 30 seconds, but a keyboard's clipboard history
+          (such as Gboard's) or Apple's Universal Clipboard may keep a copy. Use Show when you can.
+        </p>
+        <div id="secretsList" class="secrets-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- CLIPBOARD AUTO-CLEAR BANNER -->
+  <div id="clipboardBanner" class="clipboard-banner" role="status" aria-live="polite" hidden>
+    <span id="clipboardBannerText"></span>
+    <button type="button" id="clearClipboardNowBtn" class="btn btn-sm">Clear Now</button>
+  </div>
+
+  <!-- TRANSIENT TOAST -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ======================================================================
+       MODALS
+       ==================================================================== -->
+
+  <!-- Add / Edit Static Secret Modal -->
+  <div id="secretModal" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="secretModalTitle">
+      <div class="modal-header">
+        <h2 id="secretModalTitle">Add Static Secret</h2>
+      </div>
+      <form id="secretForm" autocomplete="off">
+        <div class="field">
+          <label for="secretLabelInput">Label</label>
+          <input type="text" id="secretLabelInput"
+            autocapitalize="off" autocorrect="off" spellcheck="false" class="input" placeholder="e.g. Proton Recovery Key" required>
+        </div>
+        <div class="field">
+          <label for="secretNoteInput">Username / Note (optional)</label>
+          <input type="text" id="secretNoteInput"
+            autocapitalize="off" autocorrect="off" spellcheck="false" class="input" placeholder="e.g. user@example.com or PIN note">
+        </div>
+        <div class="field">
+          <label for="secretValueInput">Secret Value</label>
+          <div class="input-row">
+            <input type="password" id="secretValueInput"
+            autocapitalize="off" autocorrect="off" spellcheck="false" class="input" placeholder="Enter secret value" required>
+            <button type="button" id="toggleSecretModalVal" class="btn btn-secondary btn-sm">Show</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelSecretModalBtn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Secret</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings & Actions Modal -->
+  <div id="settingsModal" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">Vault Settings</h2>
+        <button type="button" id="closeSettingsBtn" class="btn btn-ghost btn-sm" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="settings-group">
+        <div class="field">
+          <label id="themeGroupLabel">Theme</label>
+          <div class="segmented segmented-full" role="radiogroup" aria-labelledby="themeGroupLabel">
+            <button type="button" class="segmented-btn theme-choice-btn active" data-theme-value="system" aria-checked="true" role="radio">System</button>
+            <button type="button" class="segmented-btn theme-choice-btn" data-theme-value="light" aria-checked="false" role="radio">Light</button>
+            <button type="button" class="segmented-btn theme-choice-btn" data-theme-value="dark" aria-checked="false" role="radio">Dark</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fontSizeSelect">Text Size</label>
+          <div class="input-row">
+            <button type="button" id="settingsFontDecBtn" class="btn btn-secondary btn-sm" aria-label="Smaller text">A−</button>
+            <select id="fontSizeSelect" class="select">
+              <option value="14">Small (14 px)</option>
+              <option value="16" selected>Medium (16 px · Default)</option>
+              <option value="18">Large (18 px)</option>
+              <option value="20">Extra Large (20 px)</option>
+              <option value="23">XXL (23 px)</option>
+            </select>
+            <button type="button" id="settingsFontIncBtn" class="btn btn-secondary btn-sm" aria-label="Larger text">A+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="field">
+          <label for="autoLockSelect">Inactivity Auto-Lock</label>
+          <select id="autoLockSelect" class="select">
+            <option value="1">1 minute</option>
+            <option value="2">2 minutes</option>
+            <option value="5" selected>5 minutes (default)</option>
+            <option value="10">10 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="30">30 minutes</option>
+          </select>
+        </div>
+        <p id="autoLockCountdown" class="settings-meta"></p>
+        <label class="check-row">
+          <input type="checkbox" id="lockOnHideCheck">
+          <span>Lock when the app goes to the background</span>
+        </label>
+      </div>
+
+      <div class="settings-group">
+        <label class="check-row">
+          <input type="checkbox" id="spellcheckCheck">
+          <span>Spell check in the diary <small>(if your browser's online spelling service is on, it may send your text to it)</small></span>
+        </label>
+        <div class="field" id="saveMethodField" hidden>
+          <label for="saveMethodSelect">Save Method on This Device</label>
+          <select id="saveMethodSelect" class="select">
+            <option value="share">Share sheet (Save to Files, cloud drives)</option>
+            <option value="download">Download to the Downloads folder</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-actions">
+          <button type="button" id="settingsFullscreenBtn" class="btn btn-secondary btn-block">
+            Enter Full Screen
+          </button>
+          <button type="button" id="saveAsBtn" class="btn btn-secondary btn-block">
+            Save Vault As…
+          </button>
+          <button type="button" id="openExportModalBtn" class="btn btn-secondary btn-block">
+            Export Diary as Plaintext Markdown (.md)
+          </button>
+          <button type="button" id="openChangePassBtn" class="btn btn-secondary btn-block">
+            Change Master Passphrase
+          </button>
+          <button type="button" id="openOtherVaultBtn" class="btn btn-ghost btn-block">
+            Open Another .vault.json…
+          </button>
+          <button type="button" id="forgetVaultSettingsBtn" class="btn btn-ghost btn-danger-text btn-block" hidden>
+            Forget Remembered Vault Location
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <p class="settings-meta"><strong>File:</strong> <span id="settingsFileName"></span></p>
+        <p class="settings-meta"><strong>Storage:</strong> <span id="settingsStorageMode"></span></p>
+        <p class="settings-meta"><strong>Crypto:</strong> AES-256-GCM + WiseHash (PBKDF2-SHA256); never persists plaintext, keys, or passphrases, and does not keep the passphrase in memory</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Passphrase-Gated Markdown Export Modal -->
+  <div id="exportModal" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+      <div class="modal-header">
+        <h2 id="exportModalTitle">Export Diary as Markdown</h2>
+      </div>
+      <p class="settings-meta">
+        This downloads all diary entries as an <strong>unencrypted plaintext</strong> <code>.md</code> file.
+        Static Secrets are never included. Re-enter your master passphrase to confirm.
+      </p>
+      <div id="exportAlert" class="alert" role="alert" hidden></div>
+      <form id="exportForm" autocomplete="off">
+        <div class="field">
+          <label for="exportPassphrase">Master Passphrase</label>
+          <input
+            type="password"
+            id="exportPassphrase"
+            autocapitalize="off" autocorrect="off" spellcheck="false"
+            class="input"
+            placeholder="Re-enter master passphrase"
+            required
+          >
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelExportBtn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" id="exportSubmitBtn" class="btn btn-primary">Verify &amp; Export .md</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change Master Passphrase Modal -->
+  <div id="changePassModal" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="changePassTitle">
+      <div class="modal-header">
+        <h2 id="changePassTitle">Change Master Passphrase</h2>
+      </div>
+      <div id="changePassAlert" class="alert" role="alert" hidden></div>
+      <form id="changePassForm" autocomplete="off">
+        <div class="field">
+          <label for="currentPassInput">Current Passphrase</label>
+          <input type="password" id="currentPassInput"
+            autocapitalize="off" autocorrect="off" spellcheck="false" class="input" required>
+        </div>
+        <div class="field">
+          <label for="newPassInput">New Passphrase</label>
+          <input type="password" id="newPassInput"
+            autocapitalize="off" autocorrect="off" spellcheck="false" class="input" autocomplete="new-password" required>
+        </div>
+        <p id="changePassEntropyMeter" class="entropy-meter"></p>
+        <div class="field">
+          <label for="confirmNewPassInput">Confirm New Passphrase</label>
+          <input type="password" id="confirmNewPassInput"
+            autocapitalize="off" autocorrect="off" spellcheck="false" class="input" autocomplete="new-password" required>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelChangePassBtn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" id="changePassSubmitBtn" class="btn btn-primary">Update Passphrase</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal -->
+  <div id="confirmModal" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Confirm</h2>
+      </div>
+      <p id="confirmMessage" class="settings-meta"></p>
+      <div class="modal-actions">
+        <button type="button" id="confirmCancelBtn" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="confirmAltBtn" class="btn btn-secondary" hidden></button>
+        <button type="button" id="confirmAcceptBtn" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
