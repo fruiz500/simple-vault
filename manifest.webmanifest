@@ -1,5 +1,5 @@
 {
-  "name": "Personal Vault",
+  "name": "Simple Vault",
   "short_name": "Vault",
   "description": "Encrypted diary and secrets, kept in a local file.",
   "start_url": "./",

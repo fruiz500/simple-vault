@@ -1,10 +1,10 @@
 /*
- * Personal Vault — Application logic
+ * Simple Vault — Application logic
  * Copyright (C) 2026 Francisco Ruiz
  *
- * This file is part of Personal Vault.
+ * This file is part of Simple Vault.
  *
- * Personal Vault is free software: you can redistribute it and/or modify it
+ * Simple Vault is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the Free
  * Software Foundation, either version 3 of the License, or (at your option)
  * any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
@@ -13,7 +13,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 /* ============================================================================
- * app.js — Personal Encrypted Diary & Static Secrets Vault
+ * app.js — Simple Vault: encrypted diary and static secrets
  *
  * Memory & security invariants:
  *   - Never persists plaintext, ciphertext, passphrases, or CryptoKeys in browser storage.
@@ -35,7 +35,7 @@
 
   const CLIPBOARD_CLEAR_SECONDS = 30;
   const DEFAULT_AUTOLOCK_MINUTES = 5;
-  const UI_PREFS_KEY = 'personal_vault_ui_prefs';
+  const UI_PREFS_KEY = 'simple_vault_ui_prefs';
   const FONT_SIZES = [14, 16, 18, 20, 23];
   const DEFAULT_FONT_SIZE = 16;
 

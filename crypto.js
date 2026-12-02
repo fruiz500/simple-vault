@@ -1,10 +1,10 @@
 /*
- * Personal Vault — Cryptography module
+ * Simple Vault — Cryptography module
  * Copyright (C) 2026 Francisco Ruiz
  *
- * This file is part of Personal Vault.
+ * This file is part of Simple Vault.
  *
- * Personal Vault is free software: you can redistribute it and/or modify it
+ * Simple Vault is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the Free
  * Software Foundation, either version 3 of the License, or (at your option)
  * any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
@@ -13,7 +13,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 /* ============================================================================
- * crypto.js — Isolated Cryptography Module for Personal Vault (format v2)
+ * crypto.js — Isolated Cryptography Module for Simple Vault (format v2)
  *
  * Security design:
  *   - Symmetric cipher : AES-256-GCM (native Web Crypto API, 128-bit auth tag)
@@ -34,6 +34,8 @@
 (function (global) {
   'use strict';
 
+  // Format identifier stored in every vault file. It is part of the authenticated header,
+  // so it must stay unchanged or existing vault files will not open.
   const FORMAT = 'personal-vault';
   const VERSION = 2;
   const CIPHER = 'AES-256-GCM';

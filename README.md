@@ -1,4 +1,4 @@
-# Personal Vault — Encrypted Diary & Static Secrets
+# Simple Vault — Encrypted Diary & Static Secrets
 
 Zero-server, offline-first personal diary and static secrets vault built with vanilla HTML, CSS, JavaScript, the native Web Crypto API (`crypto.subtle`), and WiseHash (English dictionary only). Designed mainly for phones; everything stays in one encrypted `.vault.json` file that you may keep local or sync to a cloud drive.
 
@@ -59,7 +59,7 @@ The unlock screen shows when the loaded file was last saved, which helps you pic
 
 Copyright (C) 2026 Francisco Ruiz.
 
-Personal Vault is free software, released under the **GNU General Public License, version 3 or (at your option) any later version** (GPL-3.0-or-later). See [LICENSE](LICENSE) for the full text. Every source file carries an SPDX identifier and license notice.
+Simple Vault is free software, released under the **GNU General Public License, version 3 or (at your option) any later version** (GPL-3.0-or-later). See [LICENSE](LICENSE) for the full text. Every source file carries an SPDX identifier and license notice.
 
 The app includes no third-party libraries; WiseHash and its English dictionary are part of this project under the same license.
 

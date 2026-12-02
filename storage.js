@@ -1,10 +1,10 @@
 /*
- * Personal Vault — File storage adapter
+ * Simple Vault — File storage adapter
  * Copyright (C) 2026 Francisco Ruiz
  *
- * This file is part of Personal Vault.
+ * This file is part of Simple Vault.
  *
- * Personal Vault is free software: you can redistribute it and/or modify it
+ * Simple Vault is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the Free
  * Software Foundation, either version 3 of the License, or (at your option)
  * any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
@@ -30,10 +30,10 @@
 (function (global) {
   'use strict';
 
-  const REF_DB_NAME = 'personal-vault-file-ref';
+  const REF_DB_NAME = 'simple-vault-file-ref';
   const REF_STORE_NAME = 'refs';
   const REF_KEY = 'lastVault';
-  const LAST_FILENAME_KEY = 'personal_vault_last_filename';
+  const LAST_FILENAME_KEY = 'simple_vault_last_filename';
 
   function supportsFileSystemAccess() {
     return (
