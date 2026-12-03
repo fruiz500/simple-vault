@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-Simple Vault — Main page
+Personal Vault — Main page
 Copyright (C) 2026 Francisco Ruiz
 
-This file is part of Simple Vault.
+This file is part of Personal Vault.
 
-Simple Vault is free software: you can redistribute it and/or modify it
+Personal Vault is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the Free
 Software Foundation, either version 3 of the License, or (at your option)
 any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
@@ -24,7 +24,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>Simple Vault — Encrypted Diary &amp; Secrets</title>
+  <title>Personal Vault — Encrypted Diary &amp; Secrets</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -52,7 +52,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <section id="dropZone" class="lock-card" aria-label="Vault access">
       <div class="brand-header brand-header-row">
         <div>
-          <h1 class="brand-title">Simple Vault</h1>
+          <h1 class="brand-title">Personal Vault</h1>
           <p class="brand-subtitle">Encrypted diary &amp; static secrets · local file only</p>
         </div>
         <div class="header-mini-actions">
@@ -108,7 +108,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <!-- Panel 2: Unlock existing / locked vault -->
       <div id="unlockPanel" hidden>
         <div class="vault-file-pill">
-          <span id="unlockFileName">personal.vault.json</span>
+          <span id="unlockFileName">my.vault.json</span>
         </div>
 
         <p id="unlockSavedAt" class="saved-at" hidden></p>
@@ -156,8 +156,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
               id="createFileName"
             autocapitalize="off" autocorrect="off" spellcheck="false"
               class="input"
-              value="personal.vault.json"
-              placeholder="personal.vault.json"
+              value="my.vault.json"
+              placeholder="my.vault.json"
               required
             >
           </div>

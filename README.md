@@ -1,4 +1,4 @@
-# Simple Vault — Encrypted Diary & Static Secrets
+# Personal Vault — Encrypted Diary & Static Secrets
 
 Zero-server, offline-first personal diary and static secrets vault built with vanilla HTML, CSS, JavaScript, the native Web Crypto API (`crypto.subtle`), and WiseHash (English dictionary only). Designed mainly for phones; everything stays in one encrypted `.vault.json` file that you may keep local or sync to a cloud drive.
 
@@ -24,7 +24,9 @@ The app never contacts any server for your data: a Content-Security-Policy with 
 - **iPhone/iPad Safari:** Save opens the share sheet; choose **Save to Files** (iCloud Drive, Google Drive, etc.).
 - **Other browsers:** Save downloads a new copy of the file. In **Vault Settings → Save Method** you can switch between the share sheet and downloads where both are available.
 
-The unlock screen shows when the loaded file was last saved, which helps you pick the newest copy.
+The unlock screen shows when the loaded file was last saved.
+
+**Several copies of the same vault:** where Save cannot overwrite the original (Android, iPhone), each save makes a new file, and cloud drives such as Google Drive happily keep several files with the same name. When opening, you can select all the copies at once (on Android, long-press one file, then tap the others); the app opens the one saved most recently and tells you which one it was. Delete the older copies now and then to keep things tidy.
 
 ## Security Architecture
 
@@ -59,7 +61,7 @@ The unlock screen shows when the loaded file was last saved, which helps you pic
 
 Copyright (C) 2026 Francisco Ruiz.
 
-Simple Vault is free software, released under the **GNU General Public License, version 3 or (at your option) any later version** (GPL-3.0-or-later). See [LICENSE](LICENSE) for the full text. Every source file carries an SPDX identifier and license notice.
+Personal Vault is free software, released under the **GNU General Public License, version 3 or (at your option) any later version** (GPL-3.0-or-later). See [LICENSE](LICENSE) for the full text. Every source file carries an SPDX identifier and license notice.
 
 The app includes no third-party libraries; WiseHash and its English dictionary are part of this project under the same license.
 

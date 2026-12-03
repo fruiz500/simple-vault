@@ -1,10 +1,10 @@
 /*
- * Simple Vault — Offline service worker
+ * Personal Vault — Offline service worker
  * Copyright (C) 2026 Francisco Ruiz
  *
- * This file is part of Simple Vault.
+ * This file is part of Personal Vault.
  *
- * Simple Vault is free software: you can redistribute it and/or modify it
+ * Personal Vault is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the Free
  * Software Foundation, either version 3 of the License, or (at your option)
  * any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
@@ -13,7 +13,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 /* ============================================================================
- * sw.js — Offline support for Simple Vault
+ * sw.js — Offline support for Personal Vault
  *
  * Network first, cache as fallback: when online, every load revalidates the
  * app files with the server (so updates arrive on the next launch); when
@@ -23,7 +23,7 @@
  * Bump CACHE_VERSION when the list of files below changes.
  * ========================================================================== */
 
-const CACHE_VERSION = 'simple-vault-v9';
+const CACHE_VERSION = 'personal-vault-v8.6';
 
 const APP_FILES = [
   './',

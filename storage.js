@@ -1,10 +1,10 @@
 /*
- * Simple Vault — File storage adapter
+ * Personal Vault — File storage adapter
  * Copyright (C) 2026 Francisco Ruiz
  *
- * This file is part of Simple Vault.
+ * This file is part of Personal Vault.
  *
- * Simple Vault is free software: you can redistribute it and/or modify it
+ * Personal Vault is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the Free
  * Software Foundation, either version 3 of the License, or (at your option)
  * any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
@@ -30,10 +30,10 @@
 (function (global) {
   'use strict';
 
-  const REF_DB_NAME = 'simple-vault-file-ref';
+  const REF_DB_NAME = 'personal-vault-file-ref';
   const REF_STORE_NAME = 'refs';
   const REF_KEY = 'lastVault';
-  const LAST_FILENAME_KEY = 'simple_vault_last_filename';
+  const LAST_FILENAME_KEY = 'personal_vault_last_filename';
 
   function supportsFileSystemAccess() {
     return (
@@ -52,7 +52,7 @@
   }
 
   function ensureVaultFilename(name) {
-    const cleaned = (name || '').trim() || 'personal.vault.json';
+    const cleaned = (name || '').trim() || 'my.vault.json';
     if (cleaned.toLowerCase().endsWith('.vault.json') || cleaned.toLowerCase().endsWith('.json')) {
       return cleaned;
     }
@@ -292,6 +292,39 @@
     };
   }
 
+  function savedAtMs(result) {
+    const t = result && result.envelope && typeof result.envelope.savedAt === 'string'
+      ? new Date(result.envelope.savedAt).getTime()
+      : NaN;
+    return Number.isFinite(t) ? t : -Infinity;
+  }
+
+  /*
+   * Several copies of the same vault pile up when saves cannot overwrite the
+   * original (Android, iOS, cloud drives that allow duplicate names). The user
+   * may select them all; the copy with the newest "savedAt" is opened.
+   * The time is checked again by AES-GCM when unlocking (it is part of the AAD).
+   */
+  async function readNewest(files, handles, method) {
+    const results = [];
+    let firstError = null;
+    for (let i = 0; i < files.length; i++) {
+      try {
+        results.push(await readFileResult(files[i], handles ? handles[i] : null, method));
+      } catch (err) {
+        if (!firstError) firstError = err;
+      }
+    }
+    if (results.length === 0) {
+      throw firstError || new Error('No vault file was selected.');
+    }
+    results.sort(function (a, b) { return savedAtMs(b) - savedAtMs(a); });
+    const chosen = results[0];
+    chosen.candidateCount = files.length;
+    chosen.unreadableCount = files.length - results.length;
+    return chosen;
+  }
+
   async function openFromHandle(handle, options) {
     const opts = options || {};
     const interactive = Boolean(opts.interactive);
@@ -314,7 +347,7 @@
 
   async function openViaFileSystemAccess(startInHandle) {
     const pickerOpts = {
-      multiple: false,
+      multiple: true,
       excludeAcceptAllOption: false,
       types: [
         {
@@ -356,8 +389,11 @@
     if (!handles || handles.length === 0) {
       return null;
     }
-    const handle = handles[0];
-    return readFileResult(await handle.getFile(), handle, 'fsa');
+    const files = [];
+    for (let i = 0; i < handles.length; i++) {
+      files.push(await handles[i].getFile());
+    }
+    return readNewest(files, handles, 'fsa');
   }
 
   function openViaFileInput(inputEl) {
@@ -378,14 +414,14 @@
       async function onChange() {
         if (settled) return;
         settled = true;
-        const file = inputEl.files && inputEl.files[0];
+        const files = inputEl.files ? Array.prototype.slice.call(inputEl.files) : [];
         cleanup();
-        if (!file) {
+        if (files.length === 0) {
           resolve(null);
           return;
         }
         try {
-          resolve(await readFileResult(file, null, 'upload'));
+          resolve(await readNewest(files, null, 'upload'));
         } catch (err) {
           reject(err);
         }
@@ -399,6 +435,7 @@
       }
 
       inputEl.value = '';
+      inputEl.multiple = true;
       inputEl.addEventListener('change', onChange, { once: true });
       inputEl.addEventListener('cancel', onCancel, { once: true });
       inputEl.click();
@@ -410,6 +447,13 @@
       return openViaFileSystemAccess(startInHandle);
     }
     return openViaFileInput(fallbackInputEl);
+  }
+
+  async function readDroppedFiles(files) {
+    if (!files || files.length === 0) {
+      throw new Error('No file was provided.');
+    }
+    return readNewest(Array.prototype.slice.call(files), null, 'drop');
   }
 
   async function readDroppedFile(file, maybeHandle) {
@@ -563,6 +607,7 @@
     openFromHandle,
     openVaultFile,
     readDroppedFile,
+    readDroppedFiles,
     serializeEnvelope,
     pickSaveHandle,
     getHandleLastModified,

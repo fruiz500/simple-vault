@@ -1,10 +1,10 @@
 /*
- * Simple Vault — Application logic
+ * Personal Vault — Application logic
  * Copyright (C) 2026 Francisco Ruiz
  *
- * This file is part of Simple Vault.
+ * This file is part of Personal Vault.
  *
- * Simple Vault is free software: you can redistribute it and/or modify it
+ * Personal Vault is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the Free
  * Software Foundation, either version 3 of the License, or (at your option)
  * any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
@@ -13,7 +13,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 /* ============================================================================
- * app.js — Simple Vault: encrypted diary and static secrets
+ * app.js — Personal Encrypted Diary & Static Secrets Vault
  *
  * Memory & security invariants:
  *   - Never persists plaintext, ciphertext, passphrases, or CryptoKeys in browser storage.
@@ -35,7 +35,7 @@
 
   const CLIPBOARD_CLEAR_SECONDS = 30;
   const DEFAULT_AUTOLOCK_MINUTES = 5;
-  const UI_PREFS_KEY = 'simple_vault_ui_prefs';
+  const UI_PREFS_KEY = 'personal_vault_ui_prefs';
   const FONT_SIZES = [14, 16, 18, 20, 23];
   const DEFAULT_FONT_SIZE = 16;
 
@@ -50,7 +50,7 @@
     fileHandle: null,         // FileSystemFileHandle (supporting browsers)
     fileLastModified: null,   // Disk modification time when opened/saved (detects outside changes)
     rememberedRef: null,      // Non-secret { fileName, handle, canReopenDirect }
-    fileName: 'personal.vault.json',
+    fileName: 'my.vault.json',
     isDirty: false,
     isBusy: false,
     sealing: false,           // True while unsaved edits are being encrypted after a lock
@@ -984,7 +984,7 @@
         el.unlockPassphrase.focus();
       }, 30);
     } else if (panelName === 'create') {
-      el.createFileName.value = session.fileName || 'personal.vault.json';
+      el.createFileName.value = session.fileName || 'my.vault.json';
       el.createPassphrase.value = '';
       el.createPassphraseConfirm.value = '';
       el.createPassphrase.type = 'password';
@@ -1106,7 +1106,7 @@
     session.lastEnvelope = null;
     session.fileHandle = null;
     session.fileLastModified = null;
-    session.fileName = (session.rememberedRef && session.rememberedRef.fileName) || 'personal.vault.json';
+    session.fileName = (session.rememberedRef && session.rememberedRef.fileName) || 'my.vault.json';
     session.isDirty = false;
     showLockPanel('welcome');
   }
@@ -1140,6 +1140,20 @@
     session.rememberedRef = await Storage.rememberVaultRef(fileName, handle);
   }
 
+  // Tells the user which copy was opened when several were selected
+  function describePickedCopy(opened) {
+    if (!opened || !opened.candidateCount || opened.candidateCount < 2) return '';
+    let msg = 'Opened the newest of ' + opened.candidateCount + ' files: "' + opened.fileName + '"';
+    if (opened.envelope && opened.envelope.savedAt) {
+      msg += ', saved ' + formatDisplayDate(opened.envelope.savedAt);
+    }
+    msg += '.';
+    if (opened.unreadableCount) {
+      msg += ' ' + opened.unreadableCount + ' file(s) were not vaults and were skipped.';
+    }
+    return msg;
+  }
+
   async function handleOpenVaultClick() {
     if (session.isBusy || session.sealing) return;
     setAlert(el.lockAlert, '');
@@ -1160,10 +1174,12 @@
       session.isDirty = false;
       await persistLastVaultRef(opened.fileName, opened.handle);
 
+      const pickedMsg = describePickedCopy(opened);
       if (session.unlocked) {
-        lockVault('Loaded "' + opened.fileName + '". Enter passphrase to unlock.');
+        lockVault(pickedMsg || 'Loaded "' + opened.fileName + '". Enter passphrase to unlock.');
       } else {
         showLockPanel('unlock');
+        if (pickedMsg) setAlert(el.lockAlert, pickedMsg, 'info');
       }
     } catch (err) {
       const msg = err && err.message ? err.message : 'Could not open vault file.';
@@ -1221,7 +1237,7 @@
     await Storage.forgetRememberedVaultRef();
     session.rememberedRef = null;
     if (!session.unlocked && !session.lastEnvelope) {
-      session.fileName = 'personal.vault.json';
+      session.fileName = 'my.vault.json';
       renderRememberedVaultUI();
     }
     el.forgetVaultSettingsBtn.hidden = true;
@@ -1317,7 +1333,7 @@
       session.lastEnvelope = envelope;
       session.fileHandle = null;
       session.fileLastModified = null;
-      session.fileName = Storage.ensureVaultFilename(rawName || 'personal.vault.json');
+      session.fileName = Storage.ensureVaultFilename(rawName || 'my.vault.json');
       session.isDirty = true;
       session.unlocked = true;
 
@@ -2361,11 +2377,17 @@
       if (items && items.length > 0 && typeof items[0].getAsFileSystemHandle === 'function') {
         handlePromise = items[0].getAsFileSystemHandle().catch(function () { return null; });
       }
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      const dropped = e.dataTransfer && e.dataTransfer.files;
+      const file = dropped && dropped[0];
       if (!file || session.isBusy || session.sealing) return;
       try {
-        const maybeHandle = handlePromise ? await handlePromise : null;
-        const opened = await Storage.readDroppedFile(file, maybeHandle);
+        let opened;
+        if (dropped.length > 1) {
+          opened = await Storage.readDroppedFiles(dropped);
+        } else {
+          const maybeHandle = handlePromise ? await handlePromise : null;
+          opened = await Storage.readDroppedFile(file, maybeHandle);
+        }
         Crypto.validateEnvelope(opened.envelope);
         session.vaultToken += 1;
         session.lastEnvelope = opened.envelope;
@@ -2375,6 +2397,8 @@
         session.isDirty = false;
         await persistLastVaultRef(opened.fileName, opened.handle);
         showLockPanel('unlock');
+        const pickedMsg = describePickedCopy(opened);
+        if (pickedMsg) setAlert(el.lockAlert, pickedMsg, 'info');
       } catch (err) {
         setAlert(el.lockAlert, err && err.message ? err.message : 'Invalid vault file.', 'error');
       }
